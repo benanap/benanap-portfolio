@@ -1,0 +1,64 @@
+{
+  "pdf": "/resume.pdf",
+  "education": [
+    {
+      "school": "Boston University",
+      "degree": "B.S. in Data Science",
+      "dates": "Expected May 2030",
+      "details": [
+        "Coursework: Introduction to Data Science with Python; Foundations of Data Science"
+      ]
+    }
+  ],
+  "experience": [
+    {
+      "title": "Strategy Lab Analyst",
+      "org": "Boston University Consulting Group",
+      "dates": "2026 to present",
+      "bullets": [
+        "Pitched a Nike-Cadillac Formula 1 footwear partnership in a BUCG case competition, covering racing, team, and street footwear.",
+        "Benchmarked sponsorship costs and modeled revenue, margins, and partnership expenses to assess commercial viability."
+      ]
+    },
+    {
+      "title": "PR and Grant Writing Intern",
+      "org": "Southern California Philharmonic",
+      "dates": "2024 to 2025",
+      "bullets": [
+        "Helped secure grants from Bank of America, Sprouts, Target, and the National Endowment for the Arts to support youth mentorship and accessible music education."
+      ]
+    },
+    {
+      "title": "Barista",
+      "org": "Starbucks",
+      "dates": "2025 to 2026",
+      "bullets": [
+        "Contributed to a store ranked in the top 4% regionally and top 10% nationally in customer satisfaction."
+      ]
+    }
+  ],
+  "leadership": [
+    {
+      "title": "Founder and President",
+      "org": "Korean Culture Club, Tesoro High School",
+      "dates": "2024 to 2026",
+      "bullets": [
+        "Founded the school's first Korean Culture Club; grew membership to 70+ through monthly programming and outreach."
+      ]
+    },
+    {
+      "title": "Treasurer",
+      "org": "National Honor Society, Tesoro High School",
+      "dates": "2024 to 2026",
+      "bullets": [
+        "Managed chapter finances for approximately 85 members and supported budgeting, fundraisers, and service events."
+      ]
+    }
+  ],
+  "skills": {
+    "technical": ["Python", "pandas", "Matplotlib", "Unity", "C#", "Luau", "Roblox Studio", "Git/GitHub", "Ollama"],
+    "creative": ["3D modeling", "Adobe Photoshop", "DaVinci Resolve", "photography", "videography"],
+    "languages": ["English", "Korean", "German"],
+    "interests": ["Violin", "Guitar"]
+  }
+}

@@ -1,0 +1,29 @@
+[
+  {
+    "id": "bruch",
+    "title": "Bruch, Violin Concerto No. 1, first movement opening",
+    "key": "G minor",
+    "reveal": "about",
+    "notes": [],
+    "verified": false,
+    "note": "Free-time solo passage. Pitch names to be added from the score."
+  },
+  {
+    "id": "pas-de-deux",
+    "title": "Tchaikovsky, The Nutcracker, Pas de deux",
+    "key": "G major",
+    "reveal": "projects",
+    "notes": ["G5", "F#5", "E5", "D5", "C5", "C5", "B4", "A4", "G4"],
+    "verified": false,
+    "note": "Read from a low-resolution image. Check against the score."
+  },
+  {
+    "id": "czardas",
+    "title": "Monti, Csardas",
+    "key": "D minor",
+    "reveal": "resume",
+    "notes": [],
+    "verified": false,
+    "note": "Play the D minor sections."
+  }
+]

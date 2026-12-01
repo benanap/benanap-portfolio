@@ -1,0 +1,74 @@
+{
+  "items": [
+    {
+      "id": "d-jay",
+      "title": "D-JAY",
+      "summary": "A rhythm-based zombie survival game built in Unity, where beat-timed attacks drive combat.",
+      "details": "Includes a two-deck mixing system with beat-matched crossfades and BPM detection for imported tracks.",
+      "date": "November 2026",
+      "role": "Game designer and developer",
+      "tools": ["Unity", "C#"],
+      "photo": "",
+      "gallery": [],
+      "link": "",
+      "video": "",
+      "featured": true
+    },
+    {
+      "id": "bu-sy",
+      "title": "BU-sy",
+      "summary": "Conceived BU-sy and led a five-person team through a 24-hour DS+[X] hackathon.",
+      "details": "Built and deployed an activity planner using free time, travel estimates, hours, and simulated busyness data.",
+      "date": "October 2026",
+      "role": "Team lead and product developer",
+      "tools": [],
+      "photo": "",
+      "gallery": [],
+      "link": "https://github.com/benanap/bu-sy-campus-planner",
+      "video": "",
+      "featured": true
+    },
+    {
+      "id": "6man",
+      "title": "6MAN",
+      "summary": "A six-agent research prototype that audits CSVs and summarizes dated market news.",
+      "details": "Adds structured handoffs, saved histories, cancellation, and JSON exports.",
+      "date": "October 2026 to present",
+      "role": "Independent project",
+      "tools": ["Python"],
+      "photo": "",
+      "gallery": [],
+      "link": "https://github.com/benanap/6man-agent-prototype",
+      "video": "",
+      "featured": false
+    },
+    {
+      "id": "simple-pvp",
+      "title": "Simple PvP Roblox games",
+      "summary": "Worked on a five-person team on Anime Ball vs Ball and Launch to Steal.",
+      "details": "Contributed code and 3D assets, using Python and Luau to integrate 19 creature models into Roblox Studio. Analyzed industry reports and player statistics to guide development.",
+      "date": "2026",
+      "role": "Game developer and market research analyst",
+      "tools": ["Luau", "Roblox Studio", "Python"],
+      "photo": "",
+      "gallery": [],
+      "link": "",
+      "video": "",
+      "featured": false
+    },
+    {
+      "id": "concert-tickets",
+      "title": "Boston concert ticket analysis",
+      "summary": "Analyzed 37 resale observations across three concerts, comparing seating-tier prices and upgrade premiums.",
+      "details": "Built a tool that filters tickets by budget and artist preference, and documented collection methods and data limitations.",
+      "date": "August 2026",
+      "role": "Personal project",
+      "tools": ["Python", "pandas", "Matplotlib", "ipywidgets"],
+      "photo": "",
+      "gallery": [],
+      "link": "https://github.com/benanap/boston-concert-ticket-analysis",
+      "video": "",
+      "featured": false
+    }
+  ]
+}
