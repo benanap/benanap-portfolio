@@ -1,10 +1,14 @@
 {
   "heading": "About me",
-  "photo": "",
-  "text": "",
+  "degree": "Data Science and Business",
+  "photo": "/images/about/benjamin.jpg",
+  "text": "I like building stuff people can actually use.",
   "highlights": [
-    "Data science, Boston University",
-    "All Campus Orchestra, Boston University",
-    "BU Consulting Group, Strategy Lab Analyst"
-  ]
+    "Violinist",
+    "Guitarist",
+    "Photographer"
+  ],
+  "highlightLinks": {
+    "Photographer": "https://www.instagram.com/benbenkhrp/"
+  }
 }

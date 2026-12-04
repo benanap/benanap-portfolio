@@ -5,14 +5,8 @@ import rawSite from '../content/site.json';
 import rawAbout from '../content/about.json';
 import rawProjects from '../content/projects.json';
 import rawResume from '../content/resume.json';
-import rawMelodies from '../content/melodies.json';
 import rawSettings from '../content/settings.json';
 
-import { isPitch } from './notes.js';
-import { normalizeKeyName } from './keysig.js';
-
-export const REVEALS = ['about', 'projects', 'resume'];
-export const INTENSITIES = ['subtle', 'normal', 'strong'];
 export const SKILL_GROUPS = ['technical', 'creative', 'languages', 'interests'];
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -30,15 +24,25 @@ function image(v, where, warn) {
   return s;
 }
 
+/** Links must be web addresses or site paths (for files in public/). */
+const isUrl = (u) => /^(https?:\/\/|mailto:|\/)/.test(u);
+function url(v, where, warn) {
+  const s = str(v);
+  if (s && !isUrl(s)) { warn(`${where} should start with https://, mailto: or / (got "${s}"). It is hidden.`); return ''; }
+  return s;
+}
+
 function cleanSite(raw, warn) {
   const s = isObj(raw) ? raw : {};
   const site = {
     name: str(s.name),
     handle: str(s.handle),
     tagline: str(s.tagline),
+    status: str(s.status),
     email: str(s.email),
-    github: str(s.github),
-    linkedin: str(s.linkedin),
+    github: url(s.github, 'site.json: github', warn),
+    linkedin: url(s.linkedin, 'site.json: linkedin', warn),
+    instagram: url(s.instagram, 'site.json: instagram', warn),
     avatar: image(s.avatar, 'site.json: avatar', warn),
   };
   if (!site.name) {
@@ -52,9 +56,13 @@ function cleanAbout(raw, warn) {
   const a = isObj(raw) ? raw : {};
   return {
     heading: str(a.heading) || 'About me',
+    degree: str(a.degree),
     photo: image(a.photo, 'about.json: photo', warn),
     text: str(a.text),
     highlights: strList(a.highlights),
+    // Optional: a link for a highlight, e.g. { "Photographer": "https://..." }.
+    highlightLinks: Object.fromEntries(Object.entries(isObj(a.highlightLinks) ? a.highlightLinks : {})
+      .map(([k, v]) => [str(k), url(v, `about.json: highlightLinks.${k}`, warn)]).filter(([k, v]) => k && v)),
   };
 }
 
@@ -85,8 +93,12 @@ function cleanProjects(raw, warn) {
       photo: image(p.photo, `${where}.photo`, warn),
       gallery: (Array.isArray(p.gallery) ? p.gallery : [])
         .map((g, j) => image(g, `${where}.gallery[${j}]`, warn)).filter(Boolean),
-      link: str(p.link),
-      video: str(p.video),
+      link: url(p.link, `${where}.link`, warn),
+      video: url(p.video, `${where}.video`, warn),
+      // Extra buttons on the project page: [{ "label", "url", "download"? }].
+      links: (Array.isArray(p.links) ? p.links : []).filter(isObj)
+        .map((l, j) => ({ label: str(l.label), url: url(l.url, `${where}.links[${j}].url`, warn), download: l.download === true }))
+        .filter((l) => l.label && l.url),
       featured: p.featured === true,
       sourceIndex: i,
     });
@@ -104,13 +116,15 @@ function cleanEntries(list, kind) {
     .filter((e) => Object.values(e).some((v) => (Array.isArray(v) ? v.length : v)));
 }
 
-function cleanResume(raw) {
+function cleanResume(raw, warn) {
   const r = isObj(raw) ? raw : {};
   const skillsRaw = isObj(r.skills) ? r.skills : {};
   const skills = {};
   for (const g of SKILL_GROUPS) skills[g] = strList(skillsRaw[g]);
   return {
     pdf: str(r.pdf),
+    // A picture of the resume page, shown floating on the river.
+    image: image(r.image, 'resume.json: image', warn),
     education: cleanEntries(r.education, 'education'),
     experience: cleanEntries(r.experience, 'experience'),
     leadership: cleanEntries(r.leadership, 'experience'),
@@ -118,57 +132,9 @@ function cleanResume(raw) {
   };
 }
 
-function cleanMelodies(raw, warn) {
-  const list = Array.isArray(raw) ? raw : [];
-  if (!Array.isArray(raw)) warn('melodies.json: expected an array of melodies.');
-  const seen = new Set();
-  const out = [];
-  list.forEach((m, i) => {
-    const where = `melodies.json: [${i}]`;
-    if (!isObj(m)) { warn(`${where} is not an object. Skipped.`); return; }
-    const id = str(m.id);
-    if (!id) { warn(`${where} is missing "id". Skipped.`); return; }
-    if (seen.has(id)) { warn(`${where} repeats id "${id}". Skipped.`); return; }
-    seen.add(id);
-    let notes = strList(m.notes);
-    const bad = notes.filter((n) => !isPitch(n));
-    if (bad.length) {
-      warn(`${where} ("${id}") has notes that are not pitch names: ${bad.join(', ')}. The melody is disabled until fixed.`);
-      notes = [];
-    }
-    const key = m.key ? normalizeKeyName(m.key) : null;
-    if (m.key && !key) warn(`${where} ("${id}") has an unknown key "${m.key}". Use a name like "G major" or "D minor".`);
-    let reveal = str(m.reveal).toLowerCase();
-    if (reveal && !REVEALS.includes(reveal)) {
-      warn(`${where} ("${id}") has reveal "${m.reveal}". Use about, projects, or resume.`);
-      reveal = '';
-    }
-    out.push({
-      id,
-      title: str(m.title) || id,
-      key,
-      reveal,
-      notes,
-      verified: m.verified === true,
-      note: str(m.note),
-    });
-  });
-  return out;
-}
-
-function cleanSettings(raw, warn) {
+function cleanSettings(raw) {
   const s = isObj(raw) ? raw : {};
-  let defaultKey = normalizeKeyName(s.defaultKey);
-  if (!defaultKey) {
-    if (s.defaultKey) warn(`settings.json: unknown defaultKey "${s.defaultKey}". Using C major.`);
-    defaultKey = 'C major';
-  }
-  let revealIntensity = str(s.revealIntensity).toLowerCase() || 'normal';
-  if (!INTENSITIES.includes(revealIntensity)) {
-    warn(`settings.json: revealIntensity should be subtle, normal, or strong. Using normal.`);
-    revealIntensity = 'normal';
-  }
-  return { defaultKey, revealIntensity, startWithReducedMotion: s.startWithReducedMotion === true };
+  return { startWithReducedMotion: s.startWithReducedMotion === true };
 }
 
 /**
@@ -182,9 +148,8 @@ export function validateContent(raw = {}) {
     site: cleanSite(raw.site, warn),
     about: cleanAbout(raw.about, warn),
     projects: cleanProjects(raw.projects, warn),
-    resume: cleanResume(raw.resume),
-    melodies: cleanMelodies(raw.melodies, warn),
-    settings: cleanSettings(raw.settings, warn),
+    resume: cleanResume(raw.resume, warn),
+    settings: cleanSettings(raw.settings),
   };
   return { content, warnings };
 }
@@ -220,16 +185,6 @@ export function findEmptyFields(content) {
   return out;
 }
 
-/** Notes about melodies for the development box (empty or unverified). */
-export function melodyNotes(melodies) {
-  const out = [];
-  melodies.forEach((m, i) => {
-    if (!m.notes.length) out.push(`melodies.json: [${i}] "${m.id}" notes is empty.`);
-    else if (!m.verified) out.push(`melodies.json: [${i}] "${m.id}" is not verified.`);
-  });
-  return out;
-}
-
 let cached = null;
 
 /** Validate the bundled JSON once and log any warnings. */
@@ -240,7 +195,6 @@ export function loadContent() {
     about: rawAbout,
     projects: rawProjects,
     resume: rawResume,
-    melodies: rawMelodies,
     settings: rawSettings,
   });
   for (const w of warnings) console.warn(`[content] ${w}`);

@@ -1,375 +1,233 @@
 import './styles.css';
-import { loadContent, melodyNotes } from './content.js';
-import { KEY_MAP, KEY_STRING, STRINGS, midiToName, pitchHue, pitchToMidi } from './notes.js';
-import { stepKey, prettyKey, describeSignature, signature } from './keysig.js';
-import { MelodyMatcher } from './melody.js';
-import { createSheet } from './sheet.js';
-import { createReveal } from './reveal.js';
-import { RENDERERS, h } from './panels.js';
-import { renderMenu } from './menu.js';
-import { Input } from './input.js';
-import * as audio from './audio.js';
+import { loadContent } from './content.js';
+import { h, img, RENDERERS } from './panels.js';
+import { STOPS, chapterAt } from './journey.js';
+import { scrollProgress } from './scroll-progress.js';
 
 const content = loadContent();
-const { settings, melodies, site } = content;
-
-const app = document.getElementById('app');
-const roomEl = document.getElementById('room');
-const menuEl = document.getElementById('menu-root');
-
-// Devices without a fine pointer and hover (phones, most tablets) start on the menu.
-const touchOnly = window.matchMedia('(hover: none) and (pointer: coarse)').matches;
-const roomHref = touchOnly ? '/?room' : '/';
-
-// ---------------------------------------------------------------- state
-
-const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-const state = {
-  key: settings.defaultKey,
-  melodyIndex: Math.max(0, melodies.findIndex((m) => m.notes.length)),
-  showLetters: true,
-  reducedMotion: motionQuery.matches || settings.startWithReducedMotion,
-  motionChosen: false,
-  heldKey: null,
-  modifier: 0,
-  playing: null,
-  bowSpeed: 0,
-  progress: -1,
-  view: null,
-};
-
-const isReducedMotion = () => state.reducedMotion;
-const currentMelody = () => melodies[state.melodyIndex] || null;
-
-// --------------------------------------------------------------- toggles
-
-const toggles = new Set();
-function makeToggle(label, get, set) {
-  const btn = h('button', { type: 'button', class: 'toggle', 'aria-pressed': String(get()) },
-    h('span', { class: 'toggle-label' }, label),
-    h('span', { class: 'toggle-state', 'aria-hidden': 'true' }));
-  const sync = () => {
-    btn.setAttribute('aria-pressed', String(get()));
-    btn.querySelector('.toggle-state').textContent = get() ? 'On' : 'Off';
-  };
-  btn.addEventListener('click', () => {
-    set(!get());
-    toggles.forEach((t) => t());
-  });
-  sync();
-  toggles.add(sync);
-  return btn;
-}
-
-function applyMotion() {
-  document.documentElement.classList.toggle('reduced-motion', state.reducedMotion);
-}
-const motionToggle = () => makeToggle('Reduce motion', () => state.reducedMotion, (v) => {
-  state.reducedMotion = v;
-  state.motionChosen = true;
-  applyMotion();
-});
-motionQuery.addEventListener?.('change', (e) => {
-  if (state.motionChosen) return;
-  state.reducedMotion = e.matches || settings.startWithReducedMotion;
-  applyMotion();
-  toggles.forEach((t) => t());
-});
-applyMotion();
-
-// ---------------------------------------------------------------- reveal
-
-const reveal = createReveal({ appRoot: app, isReducedMotion, intensity: settings.revealIntensity });
-
-function openPanel(name, { hues = [] } = {}) {
+const { site, about, projects } = content;
+const app = document.querySelector('#app');
+const motionQuery = matchMedia('(prefers-reduced-motion: reduce)');
+let reduced = motionQuery.matches || content.settings.startWithReducedMotion;
+let city, cityPromise, cityFailed = false;
+let menuMode = location.pathname.replace(/\/$/, '') === '/menu';
+const dialog = h('dialog', { id: 'portfolio-dialog', class: 'detail-dialog', 'aria-label': 'Portfolio details' });
+const dialogBody = h('div', { class: 'reveal-body' });
+const close = h('button', { type: 'button', class: 'dialog-close', onclick: () => dialog.close() }, 'Close', h('span', { 'aria-hidden': 'true' }, '×'));
+dialog.append(close, dialogBody);
+document.body.append(dialog);
+dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
+dialog.addEventListener('close', () => city?.setPaused(menuMode));
+// The only pop-up left: a single project's page (from a project card or Index row).
+function openPanel(name, projectIndex) {
   const render = RENDERERS[name];
   if (!render) return;
-  input?.reset();
-  audio.stopNote();
-  clearToast();
-  const { el, labelId } = render(content);
-  reveal.show(el, { labelId, hues });
+  const { el } = render(content);
+  dialogBody.replaceChildren(el);
+  dialog.removeAttribute('aria-labelledby');
+  dialog.setAttribute('aria-label', 'Project details');
+  dialog.showModal();
+  city?.setPaused(true);
+  if (projectIndex !== undefined) el.querySelectorAll('.project-card')[projectIndex]?.click();
+  (el.querySelector('h2') || close).focus();
+  dialogBody.scrollTop = 0;
 }
-
-// ------------------------------------------------------------------ toast
-
-const toast = h('div', { class: 'toast', role: 'status', 'aria-live': 'polite' });
-document.body.appendChild(toast);
-let toastTimer = 0;
-function clearToast() {
-  clearTimeout(toastTimer);
-  toast.classList.remove('shown');
-  toast.textContent = '';
+const stage = h('div', { id: 'city-stage', 'aria-hidden': 'true' });
+const progressBar = h('div', { class: 'progress-fill' });
+const distance = h('span', { class: 'journey-position' }, '00 / 04');
+const modeButton = h('button', { class: 'mode-button', type: 'button' });
+const navLinks = STOPS.map((stop) => h('a', { href: `#${stop.id}`, 'data-stop': stop.id }, stop.label));
+const header = h('header', { class: 'site-header' },
+  h('nav', { class: 'top-nav', 'aria-label': 'Portfolio' }, navLinks), modeButton);
+function eyebrow(text) { return h('p', { class: 'eyebrow' }, h('span', { class: 'tiny-cross', 'aria-hidden': 'true' }, '+'), text); }
+function chapter(id, ...children) { return h('section', { id, class: `chapter chapter-${id}`, 'aria-labelledby': `${id}-title` }, h('div', { class: 'chapter-content' }, ...children)); }
+function heading(id, ...text) { return h('h2', { id: `${id}-title`, tabindex: '-1' }, ...text); }
+function extLink(url, label) { return url ? h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, label, h('span', { class: 'visually-hidden' }, ' (opens in a new tab)')) : null; }
+const nameParts = site.name.split(' ');
+const hero = chapter('home',
+  eyebrow('A portfolio, by way of Boston'),
+  h('h1', { id: 'home-title', tabindex: '-1' }, h('span', {}, nameParts.slice(0, -1).join(' ') || site.name), h('span', { class: 'last-name' }, nameParts.length > 1 ? nameParts.at(-1) : '')),
+  site.tagline ? h('p', { class: 'hero-description' }, site.tagline) : null,
+  site.status ? h('p', { class: 'hero-status' }, h('span', { class: 'status-dot', 'aria-hidden': 'true' }), site.status) : null,
+  h('a', { class: 'explore-link', href: '#about' }, h('span', { class: 'scroll-icon', 'aria-hidden': 'true' }), 'Scroll to explore'));
+const aboutChapter = chapter('about', eyebrow('Along the Charles · About me'), heading('about', 'A little', h('br'), h('em', {}, 'perspective.')),
+  h('div', { class: 'chapter-card about-card' }, img(about.photo, `Photo of ${site.name}`, 'about-photo'),
+    about.degree ? h('p', { class: 'section-intro' }, about.degree, h('span', { class: 'about-school' }, ' · Boston University')) : null,
+    about.highlights.length ? h('ul', { class: 'about-highlights' }, about.highlights.map((x) => h('li', {}, about.highlightLinks[x] ? extLink(about.highlightLinks[x], x) : x))) : null,
+    about.text ? h('p', { class: 'about-line' }, about.text) : null));
+const projectRows = projects.items.map((p, i) => h('li', {}, h('button', { class: 'project-row', type: 'button', onclick: () => openPanel('projects', i) },
+  h('span', { class: 'project-row-number', 'aria-hidden': 'true' }, String(i + 1).padStart(2, '0')),
+  h('span', { class: 'project-row-info' }, h('strong', {}, p.title), p.summary ? h('span', { class: 'project-row-description' }, p.summary) : null),
+  h('span', { class: 'project-row-type' }, p.tools.slice(0, 2).join(' / ') || p.role), h('span', { class: 'project-open', 'aria-hidden': 'true' }, '+'))));
+const projectsChapter = chapter('projects', eyebrow('Back Bay · Selected work'), heading('projects', 'Ideas into', h('br'), h('em', {}, 'something real.')),
+  h('div', { class: 'work-list' }, projects.items.length ? h('ul', {}, projectRows) : h('p', {}, 'Coming soon.')));
+const resumeChapter = chapter('resume', eyebrow('Boston University · The path so far'), heading('resume', 'Always', h('br'), h('em', {}, 'in progress.')),
+  h('div', { class: 'chapter-card resume-inline' }, fullResume()));
+// The whole resume, on the page (no pop-up). The chapter already has a heading.
+function fullResume() {
+  const { el } = RENDERERS.resume(content);
+  el.querySelector('.resume-head h2')?.remove();
+  return el;
 }
-function say(msg) {
-  toast.textContent = msg;
-  toast.classList.add('shown');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toast.classList.remove('shown'), 3200);
+const contactChapter = chapter('contact', eyebrow('Boston, Massachusetts · Get in touch'), heading('contact', 'See you', h('br'), h('em', {}, 'around.')),
+  h('div', { class: 'chapter-card contact-card' }, site.email ? h('a', { class: 'email-link', href: `mailto:${site.email}` }, 'Say hello', h('span', {}, site.email)) : null,
+    h('div', { class: 'social-links' }, extLink(site.github, 'GitHub'), extLink(site.linkedin, 'LinkedIn')), h('a', { class: 'back-top', href: '#home' }, 'Back to the skyline')));
+const main = h('main', { id: 'journey' }, hero, aboutChapter, projectsChapter, resumeChapter, contactChapter);
+const railLinks = STOPS.map((s) => h('a', { href: `#${s.id}`, 'data-stop': s.id, 'aria-label': s.label }, h('span', { class: 'rail-dot' }), h('span', { class: 'rail-label' }, s.label)));
+const rail = h('nav', { class: 'journey-rail', 'aria-label': 'Journey stops' }, h('div', { class: 'rail-line' }, progressBar), ...railLinks);
+const footer = h('footer', { class: 'journey-footer' }, h('div', { class: 'footer-right' }, distance));
+// While the 3D files download: an empty view with a big blinking cursor where
+// the name will be typed. The 3D cursor then takes over and types it.
+const loading = h('div', { class: 'city-loading', role: 'status' }, h('span', { class: 'visually-hidden' }, 'Loading the portfolio'), h('span', { class: 'type-cursor', 'aria-hidden': 'true' }));
+// The opening plays on a fresh visit to the top of the flythrough only.
+let introPending = !reduced && !menuMode && scrollY === 0 && !location.hash;
+document.documentElement.classList.toggle('intro', introPending);
+function endIntro() { introPending = false; document.documentElement.classList.remove('intro'); }
+// Any input during the opening skips ahead (or cancels it if 3D is still loading).
+function skipIntro() {
+  if (!introPending) return;
+  if (city?.introPlaying) city.skipIntro();
+  else if (!city) endIntro();
 }
-
-// ------------------------------------------------------------------- menu
-
-function showMenu() {
-  state.view = 'menu';
-  clearToast();
-  input?.reset();
-  audio.stopNote();
-  roomEl.hidden = true;
-  menuEl.hidden = false;
-  menuEl.replaceChildren(renderMenu(content, {
-    openPanel,
-    onRoomLink: navigate,
-    roomHref,
-    touchOnly,
-    motionToggle: motionToggle(),
-  }));
-  document.title = `${site.name} · Menu`;
-  menuEl.querySelector('h1')?.focus({ preventScroll: true });
+addEventListener('wheel', skipIntro, { passive: true });
+addEventListener('touchstart', skipIntro, { passive: true });
+addEventListener('pointerdown', skipIntro);
+addEventListener('keydown', skipIntro);
+const flightHeading = h('h1', { class: 'flight-title', tabindex: '-1' }, site.name);
+const flightEyebrow = h('p', { class: 'flight-eyebrow', 'aria-live': 'polite', 'aria-atomic': 'true' }, 'A portfolio through Boston');
+const flightDescription = h('p', { class: 'flight-description' }, 'Scroll to travel. Select a panel to explore.');
+let activeStop = -1;
+// Overhead ("page") view: the camera looks straight down on one section.
+// null means the normal angled flight that follows scrolling.
+let focused = null;
+// Section the camera is still flying to after a tab click (passing other sections is expected).
+let arrivingAt = null;
+// Screen-reader-only summary of the section in view (nothing shows on screen).
+const flightCaption = h('aside', { class: 'flight-caption', 'aria-label': 'Current portfolio section' }, flightEyebrow, flightHeading, flightDescription);
+function renderCaption() {
+  const index = Math.max(0, activeStop);
+  const labels = [site.name, about.heading, 'Selected work', 'The path so far', 'Get in touch'];
+  const descriptions = [[site.tagline, site.status].filter(Boolean).join(' '), [about.degree, about.text].filter(Boolean).join('. '), `${projects.items.length} projects · Games, tools & data`, content.resume.education[0]?.school || '', site.email || ''];
+  flightHeading.textContent = labels[index];
+  flightEyebrow.textContent = STOPS[index].place;
+  flightDescription.textContent = focused !== null && index === 2 ? 'Select a project on the page to open it. Press Escape or scroll to return.' : descriptions[index];
 }
-
-// ------------------------------------------------------------------- room
-
-let scene = null;
-let input = null;
-let sheet = null;
-let matcher = null;
-let roomUi = null;
-let roomFailed = false;
-
-function keyLetterSummary() {
-  const sig = signature(state.key);
-  const marks = sig.sharps.length ? '♯'.repeat(sig.sharps.length) : sig.flats.length ? '♭'.repeat(sig.flats.length) : '♮';
-  return marks;
+function setFocus(index) {
+  focused = index === null || menuMode ? null : index;
+  document.documentElement.toggleAttribute('data-overhead', focused !== null);
+  city?.setFocus(focused);
+  renderCaption();
 }
-
-function redrawSheet() {
-  if (!sheet) return;
-  const melody = currentMelody();
-  const progress = matcher && melody ? matcher.progress(melody, performance.now()) : 0;
-  state.progress = progress;
-  sheet.draw({ melody, keyName: state.key, showLetters: state.showLetters, progress });
-  scene?.sheetUpdated();
+/** Fly to a section; with overhead, end looking straight down on it like a page. */
+function goToSection(index, overhead) {
+  const target = document.getElementById(STOPS[index].id);
+  if (!target) return;
+  history.replaceState({}, '', `${location.pathname}#${STOPS[index].id}`);
+  target.scrollIntoView({ behavior: reduced || menuMode ? 'instant' : 'smooth', block: 'start' });
+  arrivingAt = overhead && !menuMode ? index : null;
+  if (!menuMode) setFocus(overhead ? index : null);
+  (menuMode ? target.querySelector('h1, h2') : flightHeading)?.focus({ preventScroll: true });
 }
-
-function setKey(key) {
-  state.key = key;
-  if (roomUi) {
-    roomUi.dialName.textContent = prettyKey(key);
-    roomUi.dialMarks.textContent = keyLetterSummary();
-    roomUi.dial.setAttribute('aria-label', `Key signature: ${prettyKey(key)}, ${describeSignature(key)}. Activate for the next key, or press [ and ].`);
+// Scrolling yourself (wheel, touch, keys) drops back into the angled flight.
+const leaveOverhead = () => { if (focused !== null && !dialog.open) setFocus(null); };
+addEventListener('wheel', leaveOverhead, { passive: true });
+addEventListener('touchmove', leaveOverhead, { passive: true });
+const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', ' ', 'Home', 'End']);
+addEventListener('keydown', (e) => {
+  if (focused === null || dialog.open) return;
+  const onControl = e.target instanceof Element && e.target.closest('button, a, input, textarea, select');
+  if (e.key === 'Escape' || (SCROLL_KEYS.has(e.key) && !onControl)) leaveOverhead();
+});
+app.replaceChildren(stage, h('div', { class: 'scene-shade', 'aria-hidden': 'true' }), h('a', { class: 'skip-link', href: '/menu' }, 'Read portfolio without 3D'), header, main, flightCaption, rail, footer, loading);
+function applyMotion(value) {
+  reduced = value;
+  document.documentElement.classList.toggle('reduced-motion', reduced);
+  city?.setReducedMotion(reduced);
+}
+function applyMode() {
+  document.documentElement.classList.toggle('list-mode', menuMode);
+  modeButton.textContent = cityFailed ? 'Index view' : menuMode ? 'Explore Boston' : 'Index';
+  modeButton.disabled = cityFailed;
+  modeButton.setAttribute('aria-label', menuMode ? 'Open Boston flythrough' : 'View portfolio without the flythrough');
+  for (const section of main.children) {
+    section.inert = !menuMode;
+    if (menuMode) section.removeAttribute('aria-hidden');
+    else section.setAttribute('aria-hidden', 'true');
   }
-  redrawSheet();
+  flightCaption.hidden = menuMode;
+  if (menuMode && focused !== null) setFocus(null);
+  if (menuMode) endIntro();
+  city?.setPaused(menuMode || dialog.open);
+  if (menuMode) loading.hidden = true;
 }
-
-function selectMelody(i, { applyKey = true } = {}) {
-  if (!melodies.length) return;
-  state.melodyIndex = (i + melodies.length) % melodies.length;
-  const m = currentMelody();
-  if (applyKey && m.key) setKey(m.key);
-  else redrawSheet();
-  if (roomUi) {
-    roomUi.melodyName.textContent = m.title;
-    roomUi.melodyCount.textContent = `${state.melodyIndex + 1} of ${melodies.length}`;
+modeButton.addEventListener('click', () => { menuMode = !menuMode; history.pushState({}, '', menuMode ? '/menu' : '/'); applyMode(); window.scrollTo({ top: 0, behavior: 'instant' }); if (!menuMode) initCity(); });
+addEventListener('popstate', () => { menuMode = location.pathname.replace(/\/$/, '') === '/menu'; applyMode(); if (!menuMode) initCity(); });
+motionQuery.addEventListener('change', (e) => applyMotion(e.matches || content.settings.startWithReducedMotion));
+applyMotion(reduced); applyMode();
+let scrollFrame = 0;
+function updateJourney() {
+  scrollFrame = 0;
+  // Document positions stay correct even if something is later added above <main>.
+  const offsets = [...main.children].map((section) => section.getBoundingClientRect().top + scrollY);
+  // Phones can end the page slightly before the last chapter's top (svh vs. a
+  // hidden address bar), so the bottom of the page always counts as the last stop.
+  const atBottom = scrollY > 0 && scrollY >= document.documentElement.scrollHeight - innerHeight - 2;
+  const progress = atBottom ? 1 : scrollProgress(scrollY, offsets);
+  const index = chapterAt(progress);
+  if (index === arrivingAt) arrivingAt = null;
+  // Any other way of reaching a different section (scrollbar drag, jump) leaves the page view.
+  if (focused !== null && index !== focused && arrivingAt === null) setFocus(null);
+  if (activeStop !== index) {
+    activeStop = index;
+    renderCaption();
   }
-  if (!m.notes.length) say('Melody not yet added');
+  city?.setProgress(progress);
+  progressBar.style.transform = `scaleY(${progress})`;
+  distance.textContent = `${String(index).padStart(2, '0')} / 04`;
+  [...navLinks, ...railLinks].forEach((a) => { if (a.dataset.stop === STOPS[index].id) a.setAttribute('aria-current', 'location'); else a.removeAttribute('aria-current'); });
 }
-
-function updateNowPlaying() {
-  if (!roomUi) return;
-  const parts = [];
-  if (state.playing !== null) parts.push(`Playing ${midiToName(state.playing).replace('#', '♯')}`);
-  else if (state.heldKey) parts.push(`Holding ${state.heldKey.toUpperCase()} (${STRINGS[KEY_STRING[state.heldKey]]} string): move the mouse to bow`);
-  else parts.push('Hold a key and move the mouse to bow');
-  if (state.modifier < 0) parts.push('next note lowered (♭)');
-  if (state.modifier > 0) parts.push('next note raised (♯)');
-  roomUi.now.textContent = parts.join(' · ');
-}
-
-function buildRoomUi() {
-  const dialName = h('span', { class: 'dial-name' });
-  const dialMarks = h('span', { class: 'dial-marks', 'aria-hidden': 'true' });
-  const dial = h('button', { type: 'button', class: 'key-dial' }, dialMarks, dialName);
-  dial.addEventListener('click', (e) => setKey(stepKey(state.key, e.shiftKey ? -1 : 1)));
-  dial.addEventListener('contextmenu', (e) => { e.preventDefault(); setKey(stepKey(state.key, -1)); });
-
-  const melodyName = h('span', { class: 'melody-name' });
-  const melodyCount = h('span', { class: 'melody-count' });
-  const now = h('p', { class: 'now-playing' });
-
-  const lettersToggle = makeToggle('Key letters', () => state.showLetters, (v) => { state.showLetters = v; redrawSheet(); });
-  const soundToggle = makeToggle('Sound', () => !audio.isMuted(), (v) => audio.setMuted(!v));
-
-  const keyRows = [
-    ['G string', 'z x c v', 'G A B C'],
-    ['D string', 'a s d f', 'D E F G'],
-    ['A string', 'q w e r', 'A B C D'],
-    ['E string', '1 2 3 4', 'E F G A'],
-  ];
-  // Open on large screens; on smaller ones it starts folded so the stand stays visible.
-  const roomy = window.innerWidth >= 1200 && window.innerHeight >= 760;
-  const help = h('details', { class: 'help', open: roomy },
-    h('summary', {}, 'How to play'),
-    h('ul', { class: 'help-list' },
-      h('li', {}, 'Hold a note key with your left hand, then move the mouse sideways across the strings to bow.'),
-      h('li', {}, 'Before bowing: left-click lowers the note a semitone (↓ on the sheet), right-click raises it (↑).'),
-      h('li', {}, 'No mouse? Hold Space and press ← or →.'),
-      h('li', {}, 'The key dial on the stand sets sharps and flats. Click it or press [ and ].'),
-      h('li', {}, 'Play a melody from the sheet to open a panel.'),
-    ),
-    h('table', { class: 'keymap' },
-      h('caption', { class: 'visually-hidden' }, 'Key map'),
-      h('tbody', {}, keyRows.map(([s, keys, notes]) => h('tr', {},
-        h('th', { scope: 'row' }, s), h('td', { class: 'keys' }, keys), h('td', {}, notes)))),
-    ),
-  );
-
-  const devLines = import.meta.env.DEV ? melodyNotes(melodies) : [];
-  const ui = h('div', { class: 'hud' },
-    h('div', { class: 'hud-top' },
-      h('a', { class: 'skip-link', href: '/menu', onclick: navigate }, 'Skip to menu'),
-      h('p', { class: 'hud-name' }, site.name),
-      h('div', { class: 'hud-toggles', role: 'group', 'aria-label': 'Settings' }, lettersToggle, motionToggle(), soundToggle),
-    ),
-    help,
-    h('div', { class: 'hud-bottom' },
-      h('div', { class: 'melody-picker', role: 'group', 'aria-label': 'Melody on the stand' },
-        h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Previous melody', onclick: () => selectMelody(state.melodyIndex - 1) }, '‹'),
-        h('div', { class: 'melody-label', 'aria-live': 'polite' }, melodyName, melodyCount),
-        h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Next melody', onclick: () => selectMelody(state.melodyIndex + 1) }, '›'),
-      ),
-      now,
-    ),
-    dial,
-    import.meta.env.DEV && devLines.length ? h('aside', { class: 'dev-notes dev-notes-room', 'aria-label': 'Development notes' },
-      h('p', { class: 'dev-notes-title' }, 'Dev only: melodies'),
-      h('ul', {}, devLines.map((l) => h('li', {}, l)))) : null,
-  );
-  return { ui, dial, dialName, dialMarks, melodyName, melodyCount, now };
-}
-
-function onMatched(melody) {
-  if (!melody.reveal) {
-    say(`${melody.title}: this melody does not open a panel yet.`);
-    return;
-  }
-  const hues = melody.notes.map((n) => pitchHue(pitchToMidi(n)));
-  // Let the last note ring before the reveal.
-  setTimeout(() => {
-    if (state.view === 'room' && !reveal.isOpen()) openPanel(melody.reveal, { hues });
-  }, 650);
-}
-
-async function initRoom() {
-  sheet = createSheet();
-  matcher = new MelodyMatcher(melodies);
-  const { createScene } = await import('./scene.js');
-  try {
-    scene = createScene(roomEl, { sheetCanvas: sheet.canvas, isReducedMotion });
-  } catch (err) {
-    console.error(err);
-    roomFailed = true;
-    say('3D is not available in this browser, so here is the menu.');
-    return false;
-  }
-  roomUi = buildRoomUi();
-  roomEl.appendChild(roomUi.ui);
-
-  input = new Input({
-    surface: roomEl,
-    getKey: () => state.key,
-    isActive: () => state.view === 'room' && !reveal.isOpen(),
-    onGesture: () => audio.unlockAudio(),
-    onKeyStep: (d) => setKey(stepKey(state.key, d)),
-    onHeld: (key) => {
-      state.heldKey = key;
-      if (key) scene.violin.setBow(input.bowPos, KEY_STRING[key]);
-      updateNowPlaying();
-    },
-    onModifier: (m) => { state.modifier = m; updateNowPlaying(); },
-    onBow: (pos, speed) => {
-      state.bowSpeed = speed;
-      scene.violin.setBow(pos, null);
-      audio.setBowSpeed(speed);
-    },
-    onStrokeStart: ({ key, midi }) => {
-      state.playing = midi;
-      audio.startNote(midi);
-      audio.setBowSpeed(state.bowSpeed);
-      scene.violin.setBow(input.bowPos, KEY_STRING[key]);
-      scene.violin.setActiveString(KEY_STRING[key]);
-      updateNowPlaying();
-      const matched = matcher.push(midi, performance.now());
-      redrawSheet();
-      if (matched) onMatched(matched);
-    },
-    onStrokeEnd: () => {
-      state.playing = null;
-      audio.stopNote();
-      scene.violin.setActiveString(null);
-      updateNowPlaying();
-    },
-  });
-
-  setKey(state.key);
-  selectMelody(state.melodyIndex, { applyKey: false });
-  updateNowPlaying();
-  document.fonts?.load('700 48px Caveat').then(redrawSheet).catch(() => {});
-
-  let last = performance.now();
-  const loop = (now) => {
-    const dt = Math.min(0.1, (now - last) / 1000);
-    last = now;
-    if (state.view === 'room' && !reveal.isOpen()) {
-      input.update(now, dt);
-      const melody = currentMelody();
-      if (melody && matcher.progress(melody, now) !== state.progress) redrawSheet();
-      const p = scene.dialScreenPosition();
-      roomUi.dial.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px) translate(-100%, -50%)`;
-      scene.render(dt, { speed: state.bowSpeed });
-    }
-    requestAnimationFrame(loop);
-  };
-  requestAnimationFrame(loop);
-  return true;
-}
-
-let roomReady = null;
-async function showRoom() {
-  state.view = 'room';
-  menuEl.hidden = true;
-  menuEl.replaceChildren();
-  roomEl.hidden = false;
-  document.title = `${site.name} · Practice room`;
-  if (!roomReady) roomReady = initRoom();
-  const ok = await roomReady;
-  if (!ok || roomFailed) {
-    showMenu();
-    return;
-  }
-  roomEl.querySelector('.skip-link')?.focus({ preventScroll: true });
-}
-
-// ----------------------------------------------------------------- routing
-
-function route() {
-  const path = location.pathname.replace(/\/+$/, '') || '/';
-  const wantsRoom = new URLSearchParams(location.search).has('room');
-  if (reveal.isOpen()) reveal.hide();
-  if (path === '/menu' || (touchOnly && !wantsRoom) || roomFailed) showMenu();
-  else showRoom();
-}
-
-function navigate(e) {
-  const a = e.currentTarget;
-  if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+addEventListener('scroll', () => { if (!scrollFrame) scrollFrame = requestAnimationFrame(updateJourney); }, { passive: true });
+addEventListener('resize', updateJourney);
+// Images and user font settings can change section heights after initial layout.
+const layoutObserver = new ResizeObserver(() => {
+  if (!scrollFrame) scrollFrame = requestAnimationFrame(updateJourney);
+});
+[...main.children].forEach((section) => layoutObserver.observe(section));
+document.querySelectorAll('a[href^="#"]').forEach((a) => a.addEventListener('click', (e) => {
+  const index = STOPS.findIndex((s) => s.id === a.hash.slice(1));
+  if (index < 0) return;
   e.preventDefault();
-  history.pushState({}, '', a.getAttribute('href'));
-  route();
+  // The section tabs on the left fly in and look straight down at that section.
+  goToSection(index, Boolean(a.closest('.journey-rail')));
+}));
+async function initCity() {
+  if (cityPromise) return cityPromise;
+  cityPromise = (async () => {
+    loading.hidden = false;
+    try {
+      const { createBoston } = await import('./boston.js');
+      city = createBoston(stage, {
+        reducedMotion: reduced,
+        content,
+        onProject: (i) => openPanel('projects', i),
+        onSection: (i) => goToSection(i, true),
+        intro: introPending,
+        onIntroDone: endIntro,
+      });
+      city.setFocus(focused);
+      city.setPaused(menuMode || dialog.open);
+      updateJourney();
+      loading.hidden = true;
+    } catch (err) {
+      console.warn('The journey could not load. All portfolio content remains available.', err);
+      loading.hidden = true;
+      document.documentElement.classList.add('no-webgl');
+      cityFailed = true;
+      endIntro();
+      menuMode = true;
+      applyMode();
+    }
+  })();
+  return cityPromise;
 }
-
-window.addEventListener('popstate', route);
-route();
-
-// Keep the key map importable for debugging in the console during development.
-if (import.meta.env.DEV) window.__violin = { KEY_MAP, state, content, get matcher() { return matcher; } };
+updateJourney(); if (!menuMode) initCity();

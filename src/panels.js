@@ -47,12 +47,15 @@ function devBox(lines) {
   );
 }
 
-function linkButton(href, label, cls = 'btn') {
+function linkButton(href, label, cls = 'btn', download = false) {
   if (!href) return null;
   const external = /^https?:\/\//.test(href);
+  // Site files such as a PDF preview also open in a new tab, unless downloaded.
+  const newTab = !download && (external || /\.pdf$/i.test(href));
   return h('a', {
-    class: cls, href, target: external ? '_blank' : null, rel: external ? 'noopener noreferrer' : null,
-  }, label, external ? h('span', { class: 'visually-hidden' }, ' (opens in a new tab)') : null);
+    class: cls, href, download: download ? '' : null,
+    target: newTab ? '_blank' : null, rel: newTab ? 'noopener noreferrer' : null,
+  }, label, newTab ? h('span', { class: 'visually-hidden' }, ' (opens in a new tab)') : null);
 }
 
 // About ----------------------------------------------------------------
@@ -95,12 +98,16 @@ function gallery(images, title) {
 
   function show(i) {
     index = (i + images.length) % images.length;
-    const el = img(images[index], `${title}, image ${index + 1} of ${images.length}`, 'gallery-img');
+    const src = images[index];
+    const el = img(src, `${title}, image ${index + 1} of ${images.length}`, 'gallery-img');
     el.addEventListener('error', () => {
-      // Missing file: drop it from the gallery and show the next one.
-      images = images.filter((_, j) => j !== index);
-      if (!images.length) root.remove();
-      else show(index);
+      // Missing file: drop that file (not whatever is showing now) from the gallery.
+      const wasShowing = images[index] === src;
+      images = images.filter((s) => s !== src);
+      if (!images.length) { root.remove(); return; }
+      if (images.length === 1) root.querySelector('.gallery-controls')?.remove();
+      if (wasShowing) show(index);
+      else { index = Math.max(0, images.indexOf(frame.querySelector('img')?.getAttribute('src'))); live.textContent = `${index + 1} / ${images.length}`; }
     }, { once: true });
     frame.replaceChildren(el);
     live.textContent = `${index + 1} / ${images.length}`;
@@ -116,7 +123,10 @@ function gallery(images, title) {
 }
 
 function linkLabel(url) {
-  return /github\.com/i.test(url) ? 'View code on GitHub' : 'Visit project';
+  if (/github\.com/i.test(url)) return 'View code on GitHub';
+  if (/itch\.io/i.test(url)) return 'Play on itch.io';
+  if (/roblox\.com/i.test(url)) return 'Play on Roblox';
+  return 'Visit project';
 }
 
 function projectDetail(p, back) {
@@ -126,7 +136,11 @@ function projectDetail(p, back) {
     p.date ? h('div', {}, h('dt', {}, 'Date'), h('dd', {}, p.date)) : null,
     p.tools.length ? h('div', {}, h('dt', {}, 'Tools'), h('dd', {}, tags(p.tools))) : null,
   ].filter(Boolean);
-  const actions = [linkButton(p.link, linkLabel(p.link)), linkButton(p.video, 'Watch video', 'btn btn-ghost')].filter(Boolean);
+  const actions = [
+    linkButton(p.link, linkLabel(p.link)),
+    linkButton(p.video, 'Watch video', 'btn btn-ghost'),
+    ...p.links.map((l) => linkButton(l.url, l.label, 'btn btn-ghost', l.download)),
+  ].filter(Boolean);
   const images = p.gallery.length ? p.gallery : p.photo ? [p.photo] : [];
   return h('article', { class: 'project-detail', 'aria-labelledby': headingId },
     h('button', { type: 'button', class: 'btn-back', onclick: back }, '← All projects'),

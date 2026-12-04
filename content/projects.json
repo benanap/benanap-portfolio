@@ -3,43 +3,83 @@
     {
       "id": "d-jay",
       "title": "D-JAY",
-      "summary": "A rhythm-based zombie survival game built in Unity, where beat-timed attacks drive combat.",
-      "details": "Includes a two-deck mixing system with beat-matched crossfades and BPM detection for imported tracks.",
+      "summary": "A first-person rhythm DJ vs. zombies game built in Unity, where beat-timed attacks drive combat.",
+      "details": "Made in seven days for a Unity game jam. Includes a two-deck mixing system with beat-matched crossfades and BPM detection for imported tracks.",
       "date": "November 2026",
       "role": "Game designer and developer",
-      "tools": ["Unity", "C#"],
-      "photo": "",
+      "tools": [
+        "Unity",
+        "C#"
+      ],
+      "photo": "/images/projects/d-jay.jpg",
       "gallery": [],
-      "link": "",
-      "video": "",
+      "link": "https://benanap.itch.io/d-jay",
+      "video": "https://youtu.be/Y_KVgNmtQwM",
+      "links": [],
       "featured": true
     },
     {
       "id": "bu-sy",
       "title": "BU-sy",
       "summary": "Conceived BU-sy and led a five-person team through a 24-hour DS+[X] hackathon.",
-      "details": "Built and deployed an activity planner using free time, travel estimates, hours, and simulated busyness data.",
+      "details": "Built and deployed an activity planner combining free time, travel estimates, operating hours, and simulated busyness data, keeping historical reference data distinct from campus simulations.",
       "date": "October 2026",
       "role": "Team lead and product developer",
       "tools": [],
-      "photo": "",
+      "photo": "/images/projects/bu-sy.jpg",
       "gallery": [],
-      "link": "https://github.com/benanap/bu-sy-campus-planner",
-      "video": "",
+      "link": "https://jadenlee202.github.io/bu-sy/",
+      "video": "https://youtu.be/C2QTequd4uk",
+      "links": [
+        {
+          "label": "View code on GitHub",
+          "url": "https://github.com/benanap/bu-sy-campus-planner"
+        }
+      ],
       "featured": true
     },
     {
       "id": "6man",
       "title": "6MAN",
-      "summary": "A six-agent research prototype that audits CSVs and summarizes dated market news.",
-      "details": "Adds structured handoffs, saved histories, cancellation, and JSON exports.",
+      "summary": "A local six-agent market-research prototype that audits CSV inputs, reviews dated headlines, and produces structured research briefings.",
+      "details": "Adds structured handoffs, saved histories, cancellation, and JSON exports, tested against local qwen3:8b models.",
       "date": "October 2026 to present",
       "role": "Independent project",
-      "tools": ["Python"],
-      "photo": "",
+      "tools": [
+        "Python",
+        "Ollama",
+        "JavaScript"
+      ],
+      "photo": "/images/projects/6man.png",
       "gallery": [],
       "link": "https://github.com/benanap/6man-agent-prototype",
       "video": "",
+      "links": [],
+      "featured": false
+    },
+    {
+      "id": "nike-pit-exit",
+      "title": "Nike x Cadillac F1",
+      "summary": "A consulting pitch: Nike becomes Cadillac F1's footwear partner to win back young, female, and global buyers.",
+      "details": "Nike's revenue had stalled at $46.4B and it was losing ground in Greater China. Our five-person team pitched a way back: become Cadillac's official footwear partner as it enters Formula 1, the one gear category still open. F1's fastest-growing fans are young, female, and global, exactly the buyers Nike is losing. The plan covers an FIA-standard driving shoe, pit-crew footwear, and limited Cadillac x Nike drops, piloted in Miami, Austin, and Las Vegas for the 2027 season before going global, and addresses partner buy-in, safety R&D, and Puma's head start. I benchmarked sponsorship costs and modeled revenue, margins, and partnership expenses to test whether the deal pays off.",
+      "date": "September to November 2026",
+      "role": "Strategy Lab Analyst, BU Consulting Group",
+      "tools": [],
+      "photo": "/images/projects/nike-pit-exit.jpg",
+      "gallery": [],
+      "link": "",
+      "video": "",
+      "links": [
+        {
+          "label": "Preview the slides",
+          "url": "/files/nike-pit-exit.pdf"
+        },
+        {
+          "label": "Download the slides (PDF)",
+          "url": "/files/nike-pit-exit.pdf",
+          "download": true
+        }
+      ],
       "featured": false
     },
     {
@@ -49,25 +89,36 @@
       "details": "Contributed code and 3D assets, using Python and Luau to integrate 19 creature models into Roblox Studio. Analyzed industry reports and player statistics to guide development.",
       "date": "2026",
       "role": "Game developer and market research analyst",
-      "tools": ["Luau", "Roblox Studio", "Python"],
-      "photo": "",
+      "tools": [
+        "Luau",
+        "Roblox Studio",
+        "Python"
+      ],
+      "photo": "/images/projects/simple-pvp.jpg",
       "gallery": [],
-      "link": "",
+      "link": "https://www.roblox.com/games/73625245328387/Launch-to-Steal",
       "video": "",
+      "links": [],
       "featured": false
     },
     {
       "id": "concert-tickets",
       "title": "Boston concert ticket analysis",
-      "summary": "Analyzed 37 resale observations across three concerts, comparing seating-tier prices and upgrade premiums.",
-      "details": "Built a tool that filters tickets by budget and artist preference, and documented collection methods and data limitations.",
+      "summary": "Analyzed 37 resale observations across three concerts, comparing seating-tier prices and dollar and percentage upgrade premiums.",
+      "details": "Built an interactive tool filtering tickets by budget, upgrade limits, and artist preference, and documented collection methods and data limitations.",
       "date": "August 2026",
       "role": "Personal project",
-      "tools": ["Python", "pandas", "Matplotlib", "ipywidgets"],
+      "tools": [
+        "Python",
+        "pandas",
+        "Matplotlib",
+        "ipywidgets"
+      ],
       "photo": "",
       "gallery": [],
       "link": "https://github.com/benanap/boston-concert-ticket-analysis",
       "video": "",
+      "links": [],
       "featured": false
     }
   ]

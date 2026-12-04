@@ -1,15 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { validateContent, findEmptyFields, melodyNotes, loadContent } from '../src/content.js';
+import { validateContent, findEmptyFields, loadContent } from '../src/content.js';
 import site from '../content/site.json';
 import about from '../content/about.json';
 import projects from '../content/projects.json';
 import resume from '../content/resume.json';
-import melodies from '../content/melodies.json';
 import settings from '../content/settings.json';
-import { isValidKey } from '../src/keysig.js';
-import { pitchToKey } from '../src/notes.js';
 
-const seed = { site, about, projects, resume, melodies, settings };
+const seed = { site, about, projects, resume, settings };
 
 describe('seed content', () => {
   it('validates with no warnings', () => {
@@ -20,21 +17,15 @@ describe('seed content', () => {
   it('loads the seed content', () => {
     const c = loadContent();
     expect(c.site.name).toBe('Benjamin Park');
-    expect(c.projects.items.map((p) => p.id)).toEqual(['d-jay', 'bu-sy', '6man', 'simple-pvp', 'concert-tickets']);
-    expect(c.resume.experience).toHaveLength(3);
-    expect(c.resume.leadership).toHaveLength(2);
-    expect(c.resume.skills.languages).toEqual(['English', 'Korean', 'German']);
-    expect(c.melodies.map((m) => m.reveal)).toEqual(['about', 'projects', 'resume']);
-    expect(c.settings.defaultKey).toBe('D major');
-  });
-
-  it('has a valid key for every melody and the default key', () => {
-    for (const m of melodies) expect(isValidKey(m.key)).toBe(true);
-    expect(isValidKey(settings.defaultKey)).toBe(true);
-  });
-
-  it('has melodies that can be played in first position in their own key', () => {
-    for (const m of melodies) for (const n of m.notes) expect(pitchToKey(n, m.key)).not.toBeNull();
+    expect(c.projects.items.map((p) => p.id)).toEqual(['d-jay', 'bu-sy', '6man', 'nike-pit-exit', 'simple-pvp', 'concert-tickets']);
+    expect(c.resume.experience).toHaveLength(2);
+    expect(c.resume.leadership).toHaveLength(3);
+    expect(c.resume.skills.languages).toEqual(['English', 'Korean (conversational)', 'German (AP German Language and Culture: 4/5)']);
+    expect(c.about.degree).toBe('Data Science and Business');
+    expect(c.about.highlightLinks.Photographer.startsWith('https://www.instagram.com/')).toBe(true);
+    expect(c.site.status).toBe('Looking for opportunities');
+    expect(c.projects.items.find((p) => p.id === 'nike-pit-exit').links.map((l) => l.download)).toEqual([false, true]);
+    expect(c.settings).toEqual({ startWithReducedMotion: false });
   });
 
   it('uses only /images/ paths or empty strings for images', () => {
@@ -60,29 +51,14 @@ describe('validation', () => {
     expect(warnings.filter((w) => w.startsWith('projects.json'))).toHaveLength(4);
   });
 
-  it('skips melodies without id and disables bad notes', () => {
-    const { content, warnings } = validateContent({
-      melodies: [
-        { title: 'No id', notes: ['G4'] },
-        { id: 'bad', notes: ['G4', 'X9'], reveal: 'projects' },
-        { id: 'ok', notes: ['G4'], reveal: 'nowhere', key: 'Z major' },
-      ],
-    });
-    expect(content.melodies.map((m) => m.id)).toEqual(['bad', 'ok']);
-    expect(content.melodies[0].notes).toEqual([]);
-    expect(content.melodies[1].reveal).toBe('');
-    expect(content.melodies[1].key).toBeNull();
-    expect(warnings.filter((w) => w.startsWith('melodies.json'))).toHaveLength(4);
-  });
-
   it('falls back when site.name is missing and never throws on garbage', () => {
     const { content, warnings } = validateContent({
-      site: { handle: 'someone' }, about: 5, projects: null, resume: 'x', melodies: {}, settings: [],
+      site: { handle: 'someone' }, about: 5, projects: null, resume: 'x', settings: [],
     });
     expect(content.site.name).toBe('someone');
     expect(content.projects.items).toEqual([]);
     expect(content.about.heading).toBe('About me');
-    expect(content.settings).toEqual({ defaultKey: 'C major', revealIntensity: 'normal', startWithReducedMotion: false });
+    expect(content.settings).toEqual({ startWithReducedMotion: false });
     expect(warnings.length).toBeGreaterThan(0);
   });
 
@@ -112,24 +88,31 @@ describe('validation', () => {
   });
 });
 
+describe('links', () => {
+  it('keeps web, mailto and site-path links and drops anything else', () => {
+    const { content, warnings } = validateContent({
+      projects: { items: [{ id: 'a', title: 'A', link: 'javascript:alert(1)', links: [
+        { label: 'Slides', url: '/files/a.pdf', download: true },
+        { label: 'Bad', url: 'ftp://x' },
+        { label: '', url: 'https://example.com' },
+      ] }] },
+    });
+    const p = content.projects.items[0];
+    expect(p.link).toBe('');
+    expect(p.links).toEqual([{ label: 'Slides', url: '/files/a.pdf', download: true }]);
+    expect(warnings.some((w) => w.includes('items[0].link'))).toBe(true);
+  });
+});
+
 describe('development notes', () => {
   it('lists empty fields with the file that controls them', () => {
     const { content } = validateContent(seed);
     const notes = findEmptyFields(content);
-    expect(notes.about).toContain('about.json: photo is empty.');
-    expect(notes.about).toContain('about.json: text is empty.');
-    expect(notes.projects).toContain('projects.json: items[0].photo is empty.');
+    expect(notes.about).toEqual([]);
+    expect(notes.projects).toContain('projects.json: items[5].photo is empty.');
     expect(notes.projects).toContain('projects.json: items[2].gallery is empty.');
     expect(notes.menu).toContain('site.json: avatar is empty.');
-    expect(notes.resume).toEqual([]);
-  });
-
-  it('flags empty and unverified melodies', () => {
-    const { content } = validateContent(seed);
-    expect(melodyNotes(content.melodies)).toEqual([
-      'melodies.json: [0] "bruch" notes is empty.',
-      'melodies.json: [1] "pas-de-deux" is not verified.',
-      'melodies.json: [2] "czardas" notes is empty.',
-    ]);
+    // The current resume lists technical skills and languages only.
+    expect(notes.resume).toEqual(['resume.json: skills.creative is empty.', 'resume.json: skills.interests is empty.']);
   });
 });

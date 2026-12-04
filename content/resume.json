@@ -1,64 +1,65 @@
 {
   "pdf": "/resume.pdf",
+  "image": "/images/misc/resume-page.jpg",
   "education": [
     {
       "school": "Boston University",
-      "degree": "B.S. in Data Science",
-      "dates": "Expected May 2030",
+      "degree": "Pursuing dual degrees in Data Science and Business Administration",
+      "dates": "May 2030",
       "details": [
-        "Coursework: Introduction to Data Science with Python; Foundations of Data Science"
+        "Coursework: Introduction to Data Science with Python; Foundations of Data Science",
+        "Planned Spring 2027: QST SM 131, Business, Markets, and Society; CAS EC 101, Introductory Microeconomic Analysis"
       ]
     }
   ],
   "experience": [
     {
-      "title": "Strategy Lab Analyst",
-      "org": "Boston University Consulting Group",
-      "dates": "2026 to present",
-      "bullets": [
-        "Pitched a Nike-Cadillac Formula 1 footwear partnership in a BUCG case competition, covering racing, team, and street footwear.",
-        "Benchmarked sponsorship costs and modeled revenue, margins, and partnership expenses to assess commercial viability."
-      ]
-    },
-    {
-      "title": "PR and Grant Writing Intern",
-      "org": "Southern California Philharmonic",
-      "dates": "2024 to 2025",
-      "bullets": [
-        "Helped secure grants from Bank of America, Sprouts, Target, and the National Endowment for the Arts to support youth mentorship and accessible music education."
-      ]
-    },
-    {
       "title": "Barista",
-      "org": "Starbucks",
-      "dates": "2025 to 2026",
+      "org": "Starbucks · San Juan Capistrano, CA",
+      "dates": "Jan 2025 – Dec 2026",
       "bullets": [
-        "Contributed to a store ranked in the top 4% regionally and top 10% nationally in customer satisfaction."
+        "Supported coworkers during rushes by filling gaps at drink stations, organizing labels, and restocking supplies."
+      ]
+    },
+    {
+      "title": "PR & Grant Writing Intern",
+      "org": "Southern California Philharmonic · Yorba Linda, CA",
+      "dates": "Jan 2024 – Dec 2025",
+      "bullets": [
+        "Secured grants from Bank of America, Sprouts, Target, and the National Endowment for the Arts for youth music programs."
       ]
     }
   ],
   "leadership": [
     {
-      "title": "Founder and President",
-      "org": "Korean Culture Club, Tesoro High School",
-      "dates": "2024 to 2026",
+      "title": "Strategy Lab Analyst",
+      "org": "Boston University Consulting Group",
+      "dates": "Sep 2026 – Nov 2026",
       "bullets": [
-        "Founded the school's first Korean Culture Club; grew membership to 70+ through monthly programming and outreach."
+        "Benchmarked sponsorship costs and modeled revenue, margins, and expenses for a proposed Nike-Cadillac F1 footwear partnership; pitched the recommendation with a five-person team."
+      ]
+    },
+    {
+      "title": "Founder & President",
+      "org": "Korean Culture Club, Tesoro High School",
+      "dates": "Jan 2024 – Dec 2025",
+      "bullets": [
+        "Grew the school's first Korean Culture Club to 70+ members through outreach, Gonggi lessons, and a Buldak tasting."
       ]
     },
     {
       "title": "Treasurer",
       "org": "National Honor Society, Tesoro High School",
-      "dates": "2024 to 2026",
+      "dates": "Jan 2025 – Jun 2026",
       "bullets": [
-        "Managed chapter finances for approximately 85 members and supported budgeting, fundraisers, and service events."
+        "Managed chapter finances for approximately 85 members and supported budgeting and service events."
       ]
     }
   ],
   "skills": {
-    "technical": ["Python", "pandas", "Matplotlib", "Unity", "C#", "Luau", "Roblox Studio", "Git/GitHub", "Ollama"],
-    "creative": ["3D modeling", "Adobe Photoshop", "DaVinci Resolve", "photography", "videography"],
-    "languages": ["English", "Korean", "German"],
-    "interests": ["Violin", "Guitar"]
+    "technical": ["Python", "pandas", "Matplotlib", "ipywidgets", "Git/GitHub", "Ollama", "Unity", "C#", "Luau", "Roblox Studio"],
+    "creative": [],
+    "languages": ["English", "Korean (conversational)", "German (AP German Language and Culture: 4/5)"],
+    "interests": []
   }
 }

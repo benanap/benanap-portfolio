@@ -4,3 +4,7 @@ dist
 .DS_Store
 Thumbs.db
 .vercel
+
+# Local tooling and notes
+.claude/
+CLAUDE_HANDOFF.md
