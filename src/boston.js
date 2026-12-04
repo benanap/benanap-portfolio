@@ -1057,7 +1057,10 @@ export function createBoston(container,{reducedMotion=false,content=loadContent(
   function resize(){
     const w=Math.max(1,container.clientWidth),h=Math.max(1,container.clientHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,w<760?1:1.5));
-    renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();schedule();
+    renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
+    // Resizing clears the canvas: draw again right away so there is no blank frame.
+    if(!disposed&&!paused)renderer.render(scene,camera);
+    previous=0;schedule();
   }
   const observer=new ResizeObserver(resize);
   observer.observe(container);
